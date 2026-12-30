@@ -11,7 +11,10 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /** Slows down password guessing: five wrong passwords block an address for a minute. */
@@ -28,18 +31,18 @@ class LoginThrottle extends OncePerRequestFilter {
 
 	private final ConcurrentHashMap<String, Failures> failures = new ConcurrentHashMap<>();
 
-	private final String loginPath;
+	private final RequestMatcher login;
 
 	private final Clock clock;
 
 	LoginThrottle(String loginPath, Clock clock) {
-		this.loginPath = loginPath;
+		this.login = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, loginPath);
 		this.clock = clock;
 	}
 
 	@Override
 	protected boolean shouldNotFilter(HttpServletRequest request) {
-		return !("POST".equals(request.getMethod()) && loginPath.equals(request.getServletPath()));
+		return !login.matches(request);
 	}
 
 	@Override

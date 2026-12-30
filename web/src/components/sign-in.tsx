@@ -4,6 +4,11 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
+const MESSAGES: Record<number, string> = {
+  401: 'The username or password is wrong.',
+  429: 'Too many failed attempts. Wait a minute, then try again.',
+}
+
 export function SignIn({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -17,8 +22,8 @@ export function SignIn({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
       await api.signIn(String(form.get('username')), String(form.get('password')))
       await onSignedIn()
     } catch (failure) {
-      const wrong = failure instanceof ApiError && failure.status === 401
-      setError(wrong ? 'The username or password is wrong.' : (failure as Error).message)
+      const status = failure instanceof ApiError ? failure.status : 0
+      setError(MESSAGES[status] ?? (failure as Error).message)
       setBusy(false)
     }
   }
