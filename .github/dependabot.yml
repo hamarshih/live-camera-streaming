@@ -1,0 +1,6 @@
+version: 2
+updates:
+  - { package-ecosystem: maven, directory: /api, schedule: { interval: monthly } }
+  - { package-ecosystem: npm, directory: /web, schedule: { interval: monthly } }
+  - { package-ecosystem: docker, directories: [/api, /web, /deploy], schedule: { interval: monthly } }
+  - { package-ecosystem: github-actions, directory: /, schedule: { interval: monthly } }

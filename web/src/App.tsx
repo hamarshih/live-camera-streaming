@@ -10,14 +10,17 @@ export default function App() {
   const [session, setSession] = useState<Session | null>(null)
   const [unreachable, setUnreachable] = useState(false)
 
-  const refresh = useCallback(async () => {
-    try {
-      setSession(await api.session())
-      setUnreachable(false)
-    } catch {
-      setUnreachable(true)
-    }
-  }, [])
+  const refresh = useCallback(
+    () =>
+      api.session().then(
+        (current) => {
+          setSession(current)
+          setUnreachable(false)
+        },
+        () => setUnreachable(true),
+      ),
+    [],
+  )
 
   useEffect(() => {
     void refresh()
