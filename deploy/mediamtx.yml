@@ -16,6 +16,8 @@ webrtcLocalTCPAddress: :8189
 # Browsers cannot reach container addresses, so only the public host name is offered
 # (MTX_WEBRTCADDITIONALHOSTS in compose.yml).
 webrtcIPsFromInterfaces: no
+# Browsers only reach the media server through the proxy, on the origin of the web page.
+webrtcAllowOrigins: []
 
 hls: yes
 hlsAddress: :8888
@@ -23,6 +25,7 @@ hlsAddress: :8888
 hlsVariant: fmp4
 hlsSegmentCount: 7
 hlsSegmentDuration: 1s
+hlsAllowOrigins: []
 
 rtsp: no
 rtmp: no

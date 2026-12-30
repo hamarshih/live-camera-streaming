@@ -10,7 +10,6 @@ export async function openHls(video: HTMLVideoElement, playback: Playback, signa
   signal.throwIfAborted()
   if (!Hls.isSupported()) throw new Error('This browser cannot play HLS')
 
-  let token = playback.token
   let receivedBytes = 0
   const hls = new Hls({
     lowLatencyMode: false,
@@ -18,7 +17,7 @@ export async function openHls(video: HTMLVideoElement, playback: Playback, signa
     liveMaxLatencyDurationCount: 6,
     maxLiveSyncPlaybackRate: 1.2,
     backBufferLength: 10,
-    xhrSetup: (request) => request.setRequestHeader('Authorization', `Bearer ${token}`),
+    xhrSetup: (request) => request.setRequestHeader('Authorization', `Bearer ${playback.token}`),
   })
   hls.on(Hls.Events.FRAG_LOADED, (_, data) => {
     receivedBytes += data.frag.stats.total
@@ -63,9 +62,6 @@ export async function openHls(video: HTMLVideoElement, playback: Playback, signa
     transport: 'HLS',
     ended,
     close: () => hls.destroy(),
-    renew: (next) => {
-      token = next.token
-    },
     async stats() {
       const quality = video.getVideoPlaybackQuality()
       const now = { at: performance.now(), bytes: receivedBytes, frames: quality.totalVideoFrames }

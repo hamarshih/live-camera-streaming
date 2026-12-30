@@ -1,5 +1,5 @@
 import { useState, type SubmitEvent } from 'react'
-import { api } from '@/api'
+import { api, ApiError } from '@/api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -17,7 +17,8 @@ export function SignIn({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
       await api.signIn(String(form.get('username')), String(form.get('password')))
       await onSignedIn()
     } catch (failure) {
-      setError((failure as Error).message)
+      const wrong = failure instanceof ApiError && failure.status === 401
+      setError(wrong ? 'The username or password is wrong.' : (failure as Error).message)
       setBusy(false)
     }
   }

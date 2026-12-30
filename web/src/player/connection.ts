@@ -1,5 +1,3 @@
-import type { Playback } from '@/api'
-
 export interface Stats {
   width: number
   height: number
@@ -20,8 +18,6 @@ export interface Connection {
   /** Resolves when the connection is lost. */
   ended: Promise<void>
   stats(): Promise<Stats | null>
-  /** Continues with a new token without interruption. Absent if a new connection is needed. */
-  renew?(playback: Playback): void
   close(): void
 }
 

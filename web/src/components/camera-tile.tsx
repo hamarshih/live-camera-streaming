@@ -179,7 +179,7 @@ function Placeholder({ camera, failures, children }: { camera: Camera; failures:
       return children || <p className="text-muted-foreground">This camera is stopped.</p>
     case 'LIVE':
       return failures > 0 ? (
-        <Message title="The video did not open" detail="The camera is live, but this browser cannot play it. Trying again." />
+        <Message title="Opening the video again" detail="The camera is live, but its video did not reach this browser." spinning />
       ) : (
         <Message title="Opening the video" spinning />
       )

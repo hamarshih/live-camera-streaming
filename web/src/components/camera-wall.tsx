@@ -59,9 +59,11 @@ export function CameraWall({ session, onSignedOut }: { session: Session; onSigne
 
   return (
     <div className="mx-auto max-w-[120rem] px-4 pb-10 sm:px-6">
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4">
-        <h1 className="text-lg font-medium tracking-tight">Live cameras</h1>
-        <p className="text-sm text-muted-foreground tabular-nums">{cameras && summarize(cameras)}</p>
+      <header className="flex items-center gap-4 py-4">
+        <div className="sm:flex sm:items-baseline sm:gap-4">
+          <h1 className="text-lg font-medium tracking-tight">Live cameras</h1>
+          <p className="text-sm text-muted-foreground tabular-nums">{cameras && summarize(cameras)}</p>
+        </div>
         <div className="ml-auto flex gap-2">
           {session.canManage && (
             <Button size="lg" onClick={() => setAdding(true)}>

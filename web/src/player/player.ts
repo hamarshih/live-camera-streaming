@@ -56,22 +56,20 @@ export function play(video: HTMLVideoElement, cameraId: string, onChange: (state
     }
   }
 
-  /** Plays until the connection is lost, or until its token has to be replaced by a new connection. */
+  /**
+   * Plays until the connection is lost, or until shortly before its token expires. The media server
+   * ends a session together with its token, so it takes a new connection to continue.
+   */
   const hold = async (current: Connection, playback: Playback) => {
     const done = new AbortController()
     const stop = AbortSignal.any([signal, done.signal])
+    const lifetime = Date.parse(playback.expiresAt) - serverNow() - RENEW_BEFORE
     void reportStats(current, stop).catch(() => {})
     try {
-      for (let active = playback; ; ) {
-        const lifetime = Date.parse(active.expiresAt) - serverNow() - RENEW_BEFORE
-        const outcome = await Promise.race([
-          current.ended.then(() => 'ended' as const),
-          sleep(Math.max(lifetime, RENEW_BEFORE / 2), stop).then(() => 'renew' as const),
-        ])
-        if (outcome === 'ended' || !current.renew) return outcome
-        active = await api.playback(cameraId, signal)
-        current.renew(active)
-      }
+      return await Promise.race([
+        current.ended.then(() => 'lost' as const),
+        sleep(Math.max(lifetime, RENEW_BEFORE / 2), stop).then(() => 'expiring' as const),
+      ])
     } finally {
       done.abort()
     }
@@ -87,7 +85,7 @@ export function play(video: HTMLVideoElement, cameraId: string, onChange: (state
         if (signal.aborted) return
         const startedAt = performance.now()
         update({ playing: true, transport: next.transport, failures: 0 })
-        if ((await hold(next, playback)) === 'renew') continue
+        if ((await hold(next, playback)) === 'expiring') continue
         if (next.transport === 'WebRTC' && performance.now() - startedAt < TOO_SHORT) webRtcWorks = false
       } catch {
         if (signal.aborted) return

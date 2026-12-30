@@ -28,12 +28,13 @@
 	}
 
 	# The first path segment names the media server that holds the camera. Only names of the
-	# form media-<number> are forwarded.
+	# form media-<number> are forwarded. WWW-Authenticate would open the browser's own login box.
 	@webrtc path_regexp webrtc ^/media/(media-[0-9]+)/webrtc(/cam-[0-9a-f-]+/whep.*)$
 	handle @webrtc {
 		rewrite * {re.webrtc.2}?{query}
 		reverse_proxy {re.webrtc.1}:8889 {
 			header_down Location ^/ /media/{re.webrtc.1}/webrtc/
+			header_down -WWW-Authenticate
 		}
 	}
 
@@ -42,6 +43,7 @@
 		rewrite * {re.hls.2}?{query}
 		reverse_proxy {re.hls.1}:8888 {
 			header_down Location ^/ /media/{re.hls.1}/hls/
+			header_down -WWW-Authenticate
 		}
 	}
 

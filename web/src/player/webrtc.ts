@@ -1,9 +1,12 @@
 import type { Playback } from '@/api'
 import { sleep, type Connection } from './connection'
 
+const CONNECT_TIMEOUT = 5_000
 const FIRST_FRAME_TIMEOUT = 12_000
+const INTERRUPTED_TIMEOUT = 3_000
 const SILENCE_TIMEOUT = 10_000
 const CHECK_INTERVAL = 1_000
+const BROKEN = new Set<RTCPeerConnectionState>(['disconnected', 'failed', 'closed'])
 
 interface Sample {
   at: number
@@ -24,9 +27,11 @@ export async function openWebRtc(video: HTMLVideoElement, playback: Playback, si
   const close = () => {
     if (closed) return
     closed = true
+    // A connected peer says goodbye itself.
+    const connected = peer.connectionState === 'connected'
     peer.close()
     if (stream && video.srcObject === stream) video.srcObject = null
-    if (resource) {
+    if (resource && !connected) {
       void fetch(resource, { method: 'DELETE', headers: authorization, keepalive: true }).catch(() => {})
     }
   }
@@ -55,10 +60,24 @@ export async function openWebRtc(video: HTMLVideoElement, playback: Playback, si
     await peer.setRemoteDescription({ type: 'answer', sdp: await response.text() })
 
     // The old picture stays on screen until this connection has one of its own.
+    const connectDeadline = performance.now() + CONNECT_TIMEOUT
     const deadline = performance.now() + FIRST_FRAME_TIMEOUT
-    while (!(await inbound())?.framesDecoded) {
-      if (peer.connectionState === 'failed' || peer.connectionState === 'closed') throw new Error('WebRTC is blocked')
+    let packets = 0
+    let lastPacket = performance.now()
+    for (;;) {
+      const report = await inbound()
+      if (report?.framesDecoded) break
+      const blocked = peer.connectionState !== 'connected' && performance.now() > connectDeadline
+      if (blocked || BROKEN.has(peer.connectionState)) throw new Error('WebRTC is blocked')
       if (performance.now() > deadline) throw new Error('No picture over WebRTC')
+      const received = report?.packetsReceived ?? 0
+      if (received !== packets) {
+        packets = received
+        lastPacket = performance.now()
+      } else if (packets > 0 && performance.now() - lastPacket > INTERRUPTED_TIMEOUT) {
+        // The media server hangs up without a message when it finds B-frames in the video.
+        throw new Error('The video stopped before the first picture')
+      }
       await sleep(200, signal)
     }
     video.srcObject = stream
