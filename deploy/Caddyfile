@@ -1,0 +1,60 @@
+{
+	admin off
+}
+
+{$SITE_ADDRESS} {
+	header {
+		Content-Security-Policy "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+
+	# Looks the name up again regularly, so new or restarted API copies are found.
+	handle /api/* {
+		request_body {
+			max_size 16KB
+		}
+		reverse_proxy {
+			dynamic a {
+				name api
+				port 8080
+				refresh 5s
+			}
+			lb_policy round_robin
+			lb_try_duration 5s
+		}
+	}
+
+	# The first path segment names the media server that holds the camera. Only names of the
+	# form media-<number> are forwarded.
+	@webrtc path_regexp webrtc ^/media/(media-[0-9]+)/webrtc(/cam-[0-9a-f-]+/whep.*)$
+	handle @webrtc {
+		rewrite * {re.webrtc.2}?{query}
+		reverse_proxy {re.webrtc.1}:8889 {
+			header_down Location ^/ /media/{re.webrtc.1}/webrtc/
+		}
+	}
+
+	@hls path_regexp hls ^/media/(media-[0-9]+)/hls(/cam-[0-9a-f-]+/.*)$
+	handle @hls {
+		rewrite * {re.hls.2}?{query}
+		reverse_proxy {re.hls.1}:8888 {
+			header_down Location ^/ /media/{re.hls.1}/hls/
+		}
+	}
+
+	handle /media/* {
+		respond 404
+	}
+
+	handle {
+		root * /srv
+		encode zstd gzip
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		try_files {path} /index.html
+		file_server
+	}
+}

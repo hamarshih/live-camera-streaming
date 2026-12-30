@@ -1,0 +1,17 @@
+# A synthetic RTSP camera, so the application can be tried without any outside stream.
+logLevel: warn
+rtsp: yes
+rtspTransports: [tcp]
+rtmp: no
+hls: no
+webrtc: no
+srt: no
+moq: no
+
+paths:
+  test:
+    runOnInit: >
+      ffmpeg -hide_banner -loglevel error -re -f lavfi -i testsrc2=size=1280x720:rate=25
+      -c:v libx264 -preset ultrafast -tune zerolatency -pix_fmt yuv420p -b:v 1500k -g 25
+      -f rtsp -rtsp_transport tcp rtsp://localhost:8554/test
+    runOnInitRestart: yes

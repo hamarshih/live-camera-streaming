@@ -1,0 +1,35 @@
+# MediaMTX pulls the cameras and serves browsers. The API adds and removes cameras at run time.
+logLevel: info
+
+# Every connection, including the control API, needs a token that the API service confirms.
+authMethod: http
+authHTTPAddress: http://api:8080/internal/media/authorize
+
+api: yes
+apiAddress: :9997
+
+webrtc: yes
+webrtcAddress: :8889
+# UDP first. TCP on the same port is for networks that block UDP.
+webrtcLocalUDPAddress: :8189
+webrtcLocalTCPAddress: :8189
+# Browsers cannot reach container addresses, so only the public host name is offered
+# (MTX_WEBRTCADDITIONALHOSTS in compose.yml).
+webrtcIPsFromInterfaces: no
+
+hls: yes
+hlsAddress: :8888
+# Regular fMP4 segments. Low-latency HLS needs HTTP/2, which browsers only use with HTTPS.
+hlsVariant: fmp4
+hlsSegmentCount: 7
+hlsSegmentDuration: 1s
+
+rtsp: no
+rtmp: no
+srt: no
+moq: no
+metrics: no
+pprof: no
+playback: no
+
+paths: {}

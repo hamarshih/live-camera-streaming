@@ -1,0 +1,19 @@
+# Two API copies and two media servers. Use it together with compose.yml:
+#   docker compose -f compose.yml -f compose.scale.yml up -d --build
+services:
+  api:
+    environment:
+      MEDIA_NODES: media-1,media-2
+    deploy:
+      replicas: 2
+
+  media-2:
+    extends:
+      file: compose.yml
+      service: media-1
+    environment:
+      MTX_WEBRTCLOCALUDPADDRESS: ":8190"
+      MTX_WEBRTCLOCALTCPADDRESS: ":8190"
+    ports: !override
+      - "${BIND_ADDRESS:-127.0.0.1}:8190:8190/udp"
+      - "${BIND_ADDRESS:-127.0.0.1}:8190:8190/tcp"

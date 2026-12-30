@@ -1,0 +1,110 @@
+name: live-camera
+
+x-hardening: &hardening
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+x-media: &media
+  <<: *hardening
+  build:
+    context: ./deploy
+    dockerfile: media.Dockerfile
+  user: "10001:10001"
+  volumes:
+    - ./deploy/mediamtx.yml:/mediamtx.yml:ro
+  networks: [app]
+
+services:
+  web:
+    <<: *hardening
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${HTTP_PORT:-8090}:80"
+      - "${BIND_ADDRESS:-127.0.0.1}:${HTTPS_PORT:-8453}:443"
+    cap_add: [NET_BIND_SERVICE]
+    volumes:
+      - caddy-data:/data
+    tmpfs: [/config, /tmp]
+    networks: [app]
+    depends_on:
+      api: { condition: service_healthy }
+
+  api:
+    <<: *hardening
+    build: ./api
+    environment:
+      DATABASE_URL: jdbc:postgresql://db:5432/livecamera
+      DATABASE_USERNAME: livecamera
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:?Run ./setup.sh first}
+      APP_SECRET: ${APP_SECRET:?Run ./setup.sh first}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Run ./setup.sh first}
+      VIEWER_USERNAME: ${VIEWER_USERNAME:-viewer}
+      VIEWER_PASSWORD: ${VIEWER_PASSWORD:-}
+      CAMERA_PRIVATE_ALLOWLIST: ${CAMERA_PRIVATE_ALLOWLIST:-}
+      CAMERA_LIMIT: ${CAMERA_LIMIT:-50}
+      MEDIA_NODES: ${MEDIA_NODES:-media-1}
+    tmpfs: [/tmp]
+    networks: [app, data]
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:9090/actuator/health/readiness"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 40s
+
+  media-1:
+    <<: *media
+    environment:
+      MTX_WEBRTCADDITIONALHOSTS: ${PUBLIC_HOST:-localhost}
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:8189:8189/udp"
+      - "${BIND_ADDRESS:-127.0.0.1}:8189:8189/tcp"
+
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      POSTGRES_DB: livecamera
+      POSTGRES_USER: livecamera
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?Run ./setup.sh first}
+    volumes:
+      - db-data:/var/lib/postgresql
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U livecamera -d livecamera"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  demo-camera:
+    profiles: [demo]
+    image: bluenviron/mediamtx:1.23.0-ffmpeg
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - ./deploy/demo-camera.yml:/mediamtx.yml:ro
+    networks: [app]
+
+networks:
+  app:
+  # The media servers connect to addresses that users enter, so they cannot reach the database.
+  data:
+    internal: true
+
+volumes:
+  db-data:
+  caddy-data:
