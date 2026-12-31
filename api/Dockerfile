@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM eclipse-temurin:21-jdk-noble AS build
+FROM eclipse-temurin:25-jdk-noble AS build
 WORKDIR /build
 COPY .mvn .mvn
 COPY mvnw pom.xml ./
@@ -8,7 +8,7 @@ COPY src src
 RUN --mount=type=cache,target=/root/.m2 ./mvnw -q -ntp package -DskipTests \
     && java -Djarmode=tools -jar target/live-camera-api.jar extract --layers --launcher --destination layers
 
-FROM eclipse-temurin:21-jre-noble
+FROM eclipse-temurin:25-jre-noble
 RUN useradd --system --uid 10001 --no-create-home app
 WORKDIR /app
 COPY --from=build /build/layers/dependencies/ ./
