@@ -25,6 +25,9 @@ public class SourceUrlPolicy {
 	private static final Map<String, String> PROTOCOLS = Map.of("rtsp", "RTSP", "rtsps", "RTSPS", "http", "HLS",
 			"https", "HLS");
 
+	private static final Map<String, Integer> DEFAULT_PORTS = Map.of("rtsp", 554, "rtsps", 322, "http", 80, "https",
+			443);
+
 	private static final int MAX_LENGTH = 2048;
 
 	/** Ranges that are not public but that InetAddress has no method for. */
@@ -78,6 +81,19 @@ public class SourceUrlPolicy {
 		String port = uri.getPort() == -1 ? "" : ":" + uri.getPort();
 		String path = uri.getRawPath() == null ? "" : uri.getRawPath();
 		return uri.getScheme() + "://" + uri.getHost() + port + path + (uri.getRawQuery() == null ? "" : "?...");
+	}
+
+	/** Whether both URLs open the same stream, no matter which account they sign in with. */
+	public static boolean sameStream(URI one, URI other) {
+		return address(one).equals(address(other));
+	}
+
+	private static String address(URI uri) {
+		String scheme = uri.getScheme().toLowerCase(Locale.ROOT);
+		int port = uri.getPort() == -1 ? DEFAULT_PORTS.get(scheme) : uri.getPort();
+		String path = uri.getRawPath() == null || uri.getRawPath().isEmpty() ? "/" : uri.getRawPath();
+		return scheme + "://" + uri.getHost().toLowerCase(Locale.ROOT) + ":" + port + path
+				+ (uri.getRawQuery() == null ? "" : "?" + uri.getRawQuery());
 	}
 
 	private static URI parse(String url) {

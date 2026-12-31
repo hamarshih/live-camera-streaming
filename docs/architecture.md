@@ -143,6 +143,8 @@ There are two roles. An administrator manages cameras. The optional viewer accou
 
 **Polling the camera list every 2 seconds.** It is simple, it survives restarts, and it works through any proxy. Server-sent events would be the next step for many viewers.
 
+**A duplicate camera needs a confirmation, but is not blocked.** Showing one camera twice is usually a mistake, but can be intended. The Java service compares the full address without the account. It decrypts the stored URLs for this, because equal URLs are encrypted differently. That is fast for the number of cameras one installation has.
+
 **The proxy joins everything into one origin.** The browser sees one address, so no cross-origin rules are needed and cookies can be strict.
 
 ## Known limitations
@@ -152,6 +154,7 @@ There are two roles. An administrator manages cameras. The optional viewer accou
 - **No recording.** Snapshots are saved by the browser and are not kept on the server.
 - **WebRTC needs port 8189** over UDP or TCP. There is no TURN server, so viewers behind stricter firewalls get HLS.
 - **DNS and redirects:** the address check happens just before the media server connects. A malicious host could still change its DNS record in between, and an HLS server could redirect to an internal address. If people you do not trust can add cameras, also block private ranges with a firewall on the media servers.
+- **Duplicates** are recognised by their address. One camera that is reachable under two addresses, such as a name and an IP address, counts as two.
 - **Accounts** come from environment variables. For more than a small team, connect an identity provider with OpenID Connect.
 - **The password limit** is counted by each API copy separately.
 - **`APP_SECRET` cannot be rotated** without entering the camera URLs again.

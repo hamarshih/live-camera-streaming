@@ -43,7 +43,7 @@ class CameraController {
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
 	CameraView add(@Valid @RequestBody NewCamera request) {
-		return CameraView.of(cameras.add(request.name(), request.url()));
+		return CameraView.of(cameras.add(request.name(), request.url(), Boolean.TRUE.equals(request.allowDuplicate())));
 	}
 
 	@PostMapping("/{id}/start")
@@ -67,9 +67,10 @@ class CameraController {
 		return playback.open(cameras.get(id), user.getName());
 	}
 
+	/** @param allowDuplicate optional, for a stream that was already added */
 	record NewCamera(
 			@NotBlank(message = "Enter a name.") @Size(max = 80, message = "The name is too long.") String name,
-			@NotBlank(message = "Enter the stream URL.") String url) {
+			@NotBlank(message = "Enter the stream URL.") String url, Boolean allowDuplicate) {
 
 		@Override
 		public String toString() {

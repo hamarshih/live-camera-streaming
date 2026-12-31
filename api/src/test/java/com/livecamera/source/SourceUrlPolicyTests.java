@@ -52,6 +52,21 @@ class SourceUrlPolicyTests {
 		assertThatExceptionOfType(InvalidSourceException.class).isThrownBy(() -> open.check("http://127.0.0.1/x"));
 	}
 
+	@ParameterizedTest
+	@ValueSource(strings = { "rtsp://8.8.8.8/live?channel=1", "rtsp://bob:hunter2@8.8.8.8/live?channel=1",
+			"RTSP://8.8.8.8:554/live?channel=1" })
+	void recognisesTheSameStream(String url) {
+		assertThat(SourceUrlPolicy.sameStream(URI.create("rtsp://eve:other@8.8.8.8/live?channel=1"), URI.create(url)))
+			.isTrue();
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "rtsp://8.8.8.8/live?channel=2", "rtsp://8.8.8.8/live", "rtsp://8.8.8.8/LIVE?channel=1",
+			"rtsp://8.8.8.8:8554/live?channel=1", "rtsp://8.8.4.4/live?channel=1", "rtsps://8.8.8.8/live?channel=1" })
+	void tellsDifferentStreamsApart(String url) {
+		assertThat(SourceUrlPolicy.sameStream(URI.create("rtsp://8.8.8.8/live?channel=1"), URI.create(url))).isFalse();
+	}
+
 	@Test
 	void displayHidesCredentialsAndQueryValues() {
 		assertThat(SourceUrlPolicy.display(URI.create("rtsp://bob:hunter2@8.8.8.8:554/live/1?token=abc")))

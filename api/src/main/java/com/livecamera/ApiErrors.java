@@ -2,6 +2,7 @@ package com.livecamera;
 
 import com.livecamera.camera.CameraService.CameraLimitException;
 import com.livecamera.camera.CameraService.CameraNotFoundException;
+import com.livecamera.camera.CameraService.DuplicateCameraException;
 import com.livecamera.media.PlaybackService.NotLiveException;
 import com.livecamera.source.InvalidSourceException;
 
@@ -36,6 +37,13 @@ class ApiErrors extends ResponseEntityExceptionHandler {
 	@ExceptionHandler({ CameraLimitException.class, NotLiveException.class })
 	ProblemDetail conflict(RuntimeException ex) {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+	}
+
+	@ExceptionHandler
+	ProblemDetail duplicate(DuplicateCameraException ex) {
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+		problem.setProperty("duplicateOf", ex.existingName());
+		return problem;
 	}
 
 	@Override

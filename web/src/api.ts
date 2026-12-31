@@ -36,11 +36,14 @@ export interface Playback {
 export class ApiError extends Error {
   readonly status: number
   readonly field?: string
+  /** Name of the camera that already shows this stream. */
+  readonly duplicateOf?: string
 
-  constructor(message: string, status: number, field?: string) {
+  constructor(message: string, status: number, details?: { field?: string; duplicateOf?: string }) {
     super(message)
     this.status = status
-    this.field = field
+    this.field = details?.field
+    this.duplicateOf = details?.duplicateOf
   }
 }
 
@@ -81,7 +84,7 @@ async function request<T>(method: string, path: string, body?: unknown, signal?:
   if (!response.ok) {
     const problem = await response.json().catch(() => null)
     const fallback = response.status >= 500 ? 'The server is not reachable.' : 'The request was refused.'
-    throw new ApiError(problem?.detail ?? fallback, response.status, problem?.field)
+    throw new ApiError(problem?.detail ?? fallback, response.status, problem ?? undefined)
   }
   const text = await response.text()
   return (text ? JSON.parse(text) : undefined) as T
@@ -93,7 +96,8 @@ export const api = {
     request<void>('POST', '/api/login', new URLSearchParams({ username, password })),
   signOut: () => request<void>('POST', '/api/logout'),
   cameras: (signal?: AbortSignal) => request<Camera[]>('GET', '/api/cameras', undefined, signal),
-  addCamera: (name: string, url: string) => request<Camera>('POST', '/api/cameras', { name, url }),
+  addCamera: (name: string, url: string, allowDuplicate: boolean) =>
+    request<Camera>('POST', '/api/cameras', { name, url, allowDuplicate }),
   start: (id: string) => request<Camera>('POST', `/api/cameras/${id}/start`),
   stop: (id: string) => request<Camera>('POST', `/api/cameras/${id}/stop`),
   remove: (id: string) => request<void>('DELETE', `/api/cameras/${id}`),

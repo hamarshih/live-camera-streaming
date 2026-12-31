@@ -7,6 +7,7 @@ Watch RTSP and HLS cameras live in the browser. Add a camera by its URL and it p
 [Watch the demonstration](docs/demo.mp4) (90 seconds)
 
 - Add, start, stop and remove any number of cameras, and watch them side by side
+- Be asked first when a camera was already added
 - See the status of each camera, the reason for a failure and the time until the next attempt
 - Save snapshots, watch in full screen, and check bitrate, frame rate, packet loss and delay
 - Sign in as an administrator, or as a viewer who can only watch

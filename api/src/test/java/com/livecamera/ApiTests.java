@@ -64,6 +64,11 @@ class ApiTests {
 			.content("{\"name\": \"%s\", \"url\": \"%s\"}".formatted(name, url));
 	}
 
+	private static MockHttpServletRequestBuilder newCamera(String name, String url, boolean allowDuplicate) {
+		return newCamera(name, url)
+			.content("{\"name\": \"%s\", \"url\": \"%s\", \"allowDuplicate\": %s}".formatted(name, url, allowDuplicate));
+	}
+
 	private String add() throws Exception {
 		String body = http.perform(newCamera("Gate", "rtsp://bob:hunter2@8.8.8.8/live?key=abc").with(ADMIN))
 			.andExpect(status().isCreated())
@@ -154,9 +159,33 @@ class ApiTests {
 	}
 
 	@Test
+	void theSameCameraIsAddedTwiceOnlyOnPurpose() throws Exception {
+		add();
+		String again = "rtsp://eve:secret@8.8.8.8:554/live?key=abc";
+		String refusal = http.perform(newCamera("Copy", again).with(ADMIN))
+			.andExpect(status().isConflict())
+			.andExpect(jsonPath("$.duplicateOf").value("Gate"))
+			.andReturn()
+			.getResponse()
+			.getContentAsString();
+		assertThat(refusal).doesNotContain("hunter2", "bob", "abc");
+		assertThat(cameras.findAll()).hasSize(1);
+
+		http.perform(newCamera("Copy", again, true).with(ADMIN)).andExpect(status().isCreated());
+		assertThat(cameras.findAll()).hasSize(2);
+	}
+
+	@Test
+	void anUnreadableCameraDoesNotPreventAddingOthers() throws Exception {
+		add();
+		jdbc.sql("UPDATE camera SET source_encrypted = :value").param("value", new byte[40]).update();
+		http.perform(newCamera("Door", "rtsp://8.8.8.8/door").with(ADMIN)).andExpect(status().isCreated());
+	}
+
+	@Test
 	void theCameraLimitIsEnforced() throws Exception {
 		for (int each = 0; each < 5; each++) {
-			add();
+			http.perform(newCamera("Gate", "rtsp://8.8.8.8/" + each).with(ADMIN)).andExpect(status().isCreated());
 		}
 		http.perform(newCamera("One more", "rtsp://8.8.8.8/x").with(ADMIN)).andExpect(status().isConflict());
 	}

@@ -5,6 +5,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import com.livecamera.AppProperties;
@@ -52,9 +53,15 @@ public class CameraService {
 		return cameras.find(id).orElseThrow(CameraNotFoundException::new);
 	}
 
+	/** @param allowDuplicate whether the user knows that this stream was already added */
 	@Transactional
-	public Camera add(String name, String url) {
+	public Camera add(String name, String url, boolean allowDuplicate) {
 		URI source = policy.check(url);
+		if (!allowDuplicate) {
+			findByStream(source).ifPresent(existing -> {
+				throw new DuplicateCameraException(existing.name());
+			});
+		}
 		UUID id = UUID.randomUUID();
 		Instant now = now();
 		Camera camera = new Camera(id, name.strip(), cipher.encrypt(id, source.toASCIIString()),
@@ -65,6 +72,22 @@ public class CameraService {
 		}
 		log.info("Camera {} added: {}", id, camera.displaySource());
 		return camera;
+	}
+
+	/** Every URL is encrypted differently, so the database cannot compare them. */
+	private Optional<Camera> findByStream(URI source) {
+		return cameras.findAll().stream().filter(camera -> streams(camera, source)).findFirst();
+	}
+
+	private boolean streams(Camera camera, URI source) {
+		try {
+			return SourceUrlPolicy.sameStream(source, URI.create(cipher.decrypt(camera.id(), camera.encryptedSource())));
+		}
+		catch (IllegalStateException ex) {
+			// One unreadable camera must not prevent adding others.
+			log.warn("Camera {} is left out of the duplicate check: {}", camera.id(), ex.getMessage());
+			return false;
+		}
 	}
 
 	public Camera setRunning(UUID id, boolean running) {
@@ -98,6 +121,21 @@ public class CameraService {
 
 		CameraNotFoundException() {
 			super("This camera no longer exists.");
+		}
+
+	}
+
+	public static class DuplicateCameraException extends RuntimeException {
+
+		private final String existingName;
+
+		DuplicateCameraException(String existingName) {
+			super("This camera is already added as \"" + existingName + "\".");
+			this.existingName = existingName;
+		}
+
+		public String existingName() {
+			return existingName;
 		}
 
 	}

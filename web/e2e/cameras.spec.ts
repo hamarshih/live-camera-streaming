@@ -78,6 +78,29 @@ test('a browser without WebRTC gets HLS', async ({ page }) => {
   await remove(page, camera)
 })
 
+test('adding a camera that already exists asks first', async ({ page }) => {
+  const name = `Original ${Date.now()}`
+  const copy = `Copy ${Date.now()}`
+  await signIn(page)
+  await addCamera(page, name, DEMO_CAMERA)
+  const cameras = page.getByRole('listitem')
+  await expect(cameras.filter({ hasText: name })).toBeVisible()
+
+  await addCamera(page, copy, DEMO_CAMERA)
+  const question = page.getByRole('alertdialog')
+  await expect(question).toContainText(name)
+  await question.getByRole('button', { name: 'Cancel' }).click()
+  await expect(question).toBeHidden()
+  await expect(page.getByRole('dialog').getByLabel('Name')).toHaveValue(copy)
+
+  await page.getByRole('dialog').getByRole('button', { name: 'Add camera' }).click()
+  await question.getByRole('button', { name: 'Add anyway' }).click()
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await expectMovingPicture(cameras.filter({ hasText: copy }))
+  await remove(page, cameras.filter({ hasText: copy }))
+  await remove(page, cameras.filter({ hasText: name }))
+})
+
 test('an address on a private network is refused', async ({ page }) => {
   await signIn(page)
   await addCamera(page, 'Router', 'http://192.168.1.1/stream.m3u8')

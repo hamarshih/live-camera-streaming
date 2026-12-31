@@ -1,5 +1,15 @@
 import { useState, type SubmitEvent } from 'react'
 import { api, ApiError, type Camera } from '@/api'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -49,18 +59,29 @@ function AddCameraForm({ onAdded }: Pick<Props, 'onAdded'>) {
   const [name, setName] = useState('')
   const [url, setUrl] = useState('')
   const [error, setError] = useState<{ message: string; field?: string } | null>(null)
+  const [duplicateOf, setDuplicateOf] = useState('')
+  const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
 
-  const submit = async (event: SubmitEvent) => {
-    event.preventDefault()
+  const add = async (allowDuplicate: boolean) => {
     setBusy(true)
     setError(null)
     try {
-      onAdded(await api.addCamera(name, url))
+      onAdded(await api.addCamera(name, url, allowDuplicate))
     } catch (failure) {
-      setError({ message: (failure as Error).message, field: failure instanceof ApiError ? failure.field : undefined })
       setBusy(false)
+      if (failure instanceof ApiError && failure.duplicateOf !== undefined) {
+        setDuplicateOf(failure.duplicateOf)
+        setConfirming(true)
+        return
+      }
+      setError({ message: (failure as Error).message, field: failure instanceof ApiError ? failure.field : undefined })
     }
+  }
+
+  const submit = (event: SubmitEvent) => {
+    event.preventDefault()
+    void add(false)
   }
 
   return (
@@ -126,6 +147,27 @@ function AddCameraForm({ onAdded }: Pick<Props, 'onAdded'>) {
           {busy ? 'Adding' : 'Add camera'}
         </Button>
       </DialogFooter>
+      <AlertDialog open={confirming} onOpenChange={setConfirming}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>This camera is already added</AlertDialogTitle>
+            <AlertDialogDescription className="wrap-anywhere">
+              It is on your wall as “{duplicateOf}”. Do you want to add it again?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                setConfirming(false)
+                void add(true)
+              }}
+            >
+              Add anyway
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </form>
   )
 }
