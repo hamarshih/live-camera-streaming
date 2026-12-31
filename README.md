@@ -12,7 +12,7 @@ Watch RTSP and HLS cameras live in the browser. Add a camera by its URL and it p
 - Save snapshots, watch in full screen, and check bitrate, frame rate, packet loss and delay
 - Sign in as an administrator, or as a viewer who can only watch
 
-The backend is Java 21 with Spring Boot. [docs/architecture.md](docs/architecture.md) has the diagrams, the technical decisions and the known limitations.
+The backend is Java 21 with Spring Boot. [docs/architecture.md](docs/architecture.md) has the diagrams and the technical decisions.
 
 ## Run it
 
